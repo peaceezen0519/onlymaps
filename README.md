@@ -1,3 +1,5 @@
+> **This is a copy of [onlymaps](https://github.com/manoss96/onlymaps) by Manos Stoumpos.** Go there for updates, questions and issues.
+
 <!-- PROJECT BADGES -->
 [![Python Version][python-shield]][python-url]
 [![MIT License][license-shield]][license-url]
