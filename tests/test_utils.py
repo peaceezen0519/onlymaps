@@ -5,10 +5,18 @@
 This module contains tests related to various utility functions.
 """
 
+from functools import partial
+from typing import cast
+
 import pytest
 
 from onlymaps._drivers import Driver
-from onlymaps._utils import ConnInfo, decompose_conn_str, try_import_module
+from onlymaps._utils import (
+    ConnInfo,
+    decompose_conn_str,
+    get_pydbapiv2_conn_factory_and_driver,
+    try_import_module,
+)
 
 
 @pytest.mark.parametrize(
@@ -79,3 +87,21 @@ def test_try_import_module_on_import_error() -> None:
     """
     with pytest.raises(ImportError):
         try_import_module("unknown_module")
+
+
+def test_sql_server_connect_timeout_does_not_limit_queries() -> None:
+    """
+    Tests whether `connect_timeout` is only used while connecting to
+    SQL Server, and that the query timeout can be set separately.
+    """
+    conn_str = f"{Driver.SQL_SERVER}://www:password@host:1433/db"
+
+    factory, _ = get_pydbapiv2_conn_factory_and_driver(conn_str, False, 5)
+    kwargs = cast(partial, factory).keywords
+    assert kwargs["login_timeout"] == 5
+    assert "timeout" not in kwargs
+
+    factory, _ = get_pydbapiv2_conn_factory_and_driver(conn_str, False, 5, timeout=60)
+    kwargs = cast(partial, factory).keywords
+    assert kwargs["login_timeout"] == 5
+    assert kwargs["timeout"] == 60
