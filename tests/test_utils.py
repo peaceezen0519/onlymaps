@@ -43,6 +43,14 @@ from onlymaps._utils import (
             f"{Driver.POSTGRES}://www@host:5432/db",
             (Driver.POSTGRES, "host", 5432, "db", "www", None),
         ),
+        (
+            f"{Driver.POSTGRES}://www:pass-word@my-db.example-1.com:5432/db",
+            (Driver.POSTGRES, "my-db.example-1.com", 5432, "db", "www", "pass-word"),
+        ),
+        (
+            f"{Driver.POSTGRES}://my-db:5432/db",
+            (Driver.POSTGRES, "my-db", 5432, "db", None, None),
+        ),
     ],
 )
 def test_decompose_conn_str(conn_str: str, conn_info: ConnInfo) -> None:
@@ -70,6 +78,16 @@ def test_decompose_conn_str_on_invalid_conn_str(conn_str: str) -> None:
     """
     with pytest.raises(ValueError):
         decompose_conn_str(conn_str)
+
+
+def test_decompose_conn_str_does_not_reveal_password() -> None:
+    """
+    Tests whether the password is left out of the error message.
+    """
+    with pytest.raises(ValueError) as exc_info:
+        decompose_conn_str(f"{Driver.POSTGRES}://www:s3cret@host/db")
+    assert "s3cret" not in str(exc_info.value)
+    assert "HOST:PORT" in str(exc_info.value)
 
 
 def test_try_import_module() -> None:

@@ -120,7 +120,7 @@ class Error:
 _RE_CONN_STR = re.compile(
     r"^(?:(?:([a-z]+)://"
     "|"
-    r"([a-z]+)://(?:(\S+?)(?::(\S+?))?@)?([\w\.]+):(\d+))"
+    r"([a-z]+)://(?:(\S+?)(?::(\S+?))?@)?([\w\.\-]+):(\d+))"
     r"(?:/(\S+)))$"
 )
 
@@ -214,7 +214,12 @@ def decompose_conn_str(conn_str: str) -> ConnInfo:
             ) from exc
         return (driver, host, int(port), db, user, password)
 
-    raise ValueError(f"Invalid connection string: `{conn_str}`.")
+    # NOTE: Leave the string itself out, as it may contain a password.
+    raise ValueError(
+        "Invalid connection string. The expected format is "
+        "`DB_TYPE://USERNAME[:PASSWORD]@HOST:PORT/DB_NAME`, or "
+        "`DB_TYPE:///DB_NAME` for SQLite and DuckDB."
+    )
 
 
 def try_import_module(name: str) -> ModuleType:
