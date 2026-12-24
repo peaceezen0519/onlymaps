@@ -35,6 +35,8 @@ from typing import (
 from uuid import UUID
 
 from pydantic import (
+    AliasChoices,
+    AliasPath,
     BaseModel,
     ConfigDict,
     Field,
@@ -44,6 +46,7 @@ from pydantic import (
 )
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 from pydantic.dataclasses import is_pydantic_dataclass
+from pydantic.fields import FieldInfo
 from pydantic_core import core_schema, to_jsonable_python
 
 
@@ -117,6 +120,31 @@ def is_model_class(cls: type) -> bool:
     )
 
 
+def copy_field(name: str, field_info: FieldInfo) -> Any:
+    """
+    Returns a new model field that has the same default value as the
+    provided one, and that can be set through either its name or alias.
+
+    :param str name: The name of the field.
+    :param `FieldInfo` field_info: The field to be copied.
+    """
+    aliases: list[str | AliasPath] = [name]
+    match field_info.validation_alias:
+        case AliasChoices() as choices:
+            aliases.extend(choices.choices)
+        case str() | AliasPath() as alias:
+            aliases.append(alias)
+
+    validation_alias = AliasChoices(*aliases)
+
+    if field_info.default_factory is not None:
+        return Field(
+            default_factory=field_info.default_factory,
+            validation_alias=validation_alias,
+        )
+    return Field(default=field_info.default, validation_alias=validation_alias)
+
+
 class OnlymapsType(ABC, Generic[T]):
     """
     This is class is to be used as an abstract base class
@@ -150,7 +178,9 @@ class OnlymapsType(ABC, Generic[T]):
 
         def inverse_map(obj: Any) -> T:
             jsonable = to_jsonable(obj)
-            return adapter.validate_python(jsonable, strict=False)
+            return adapter.validate_python(
+                jsonable, strict=False, by_alias=True, by_name=True
+            )
 
         if t in CLASS_MAP:
             return CLASS_MAP[t], inverse_map
@@ -538,17 +568,14 @@ class OnlymapsModel(OnlymapsType[M]):
 
             field_type = cast(type, field_info.annotation)
 
-            original_fields[name] = (
-                field_type,
-                Field(field_info.default),
-            )
+            original_fields[name] = (field_type, copy_field(name, field_info))
 
             if field_type_mapper:
                 field_type = field_type_mapper(field_type)
 
             mapped_fields[name] = (
                 OnlymapsType.factory(field_type, field_type_mapper)[0],
-                Field(default=field_info.default),
+                copy_field(name, field_info),
             )
 
         # NOTE: Use the same exact name for the custom model
@@ -560,6 +587,12 @@ class OnlymapsModel(OnlymapsType[M]):
 
         om_model = OnlymapsModel[custom_model]  # type: ignore
 
+        # NOTE: Unlike standard dataclasses, these types may expect
+        #       the aliases of their fields when instantiated.
+        original_adapter: TypeAdapter | None = (
+            TypeAdapter(t) if is_pydantic_dataclass(t) or not is_dataclass(t) else None
+        )
+
         def map_to_original(model: BaseModel) -> ModelClass:
             # This is necessary for any dataclass models that may
             # contain any pydantic model fields. Due to pydantic's
@@ -568,8 +601,15 @@ class OnlymapsModel(OnlymapsType[M]):
             # be no way to parse them back into their original models,
             # since dataclasses perform no validation whatsoever.
             data = model.model_dump()
-            parsed_as_original = original_model(**data)
-            return t(**dict(parsed_as_original))
+            parsed_as_original = original_model.model_validate(
+                data, by_alias=True, by_name=True
+            )
+            fields = dict(parsed_as_original)
+            if original_adapter:
+                return original_adapter.validate_python(
+                    fields, by_alias=True, by_name=True
+                )
+            return t(**fields)
 
         return (om_model, map_to_original)
 
