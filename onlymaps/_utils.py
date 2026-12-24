@@ -217,7 +217,8 @@ def decompose_conn_str(conn_str: str) -> ConnInfo:
     # NOTE: Leave the string itself out, as it may contain a password.
     raise ValueError(
         "Invalid connection string. The expected format is "
-        "`DB_TYPE://USERNAME[:PASSWORD]@HOST:PORT/DB_NAME`."
+        "`DB_TYPE://USERNAME[:PASSWORD]@HOST:PORT/DB_NAME`, or "
+        "`DB_TYPE:///DB_NAME` for SQLite and DuckDB."
     )
 
 
