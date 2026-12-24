@@ -6,6 +6,9 @@ This module contains tests related to the `connect` function,
 i.e. the package's entrypoint.
 """
 
+import subprocess
+import sys
+
 import pytest
 
 from onlymaps import connect  # <replace:from onlymaps.asyncio import connect>
@@ -197,6 +200,43 @@ def test_connect_on_sql_server_set_login_timeout_argument(
     with pytest.raises(ValueError):
         with connect(conn_str, login_timeout=2) as _:
             pass
+
+
+# NOTE: This runs in a program of its own, as `pymssql` applies the
+#       query timeout of one connection to all others.
+SLOW_QUERY = """
+import sys
+from onlymaps import connect
+
+def run_slow_query(**kwargs):
+    try:
+        with connect(sys.argv[1], connect_timeout=2, **kwargs) as db:
+            return db.fetch_one(int, "WAITFOR DELAY '00:00:04'; SELECT 7")
+    except Exception:
+        return "stopped"
+
+print(run_slow_query(), run_slow_query(timeout=1))
+"""
+
+
+@pytest.mark.parametrize("db_container", [Driver.SQL_SERVER], indirect=True)
+def test_only_timeout_limits_queries_on_sql_server(db_container: DbContainer) -> None:
+    """
+    Tests whether a query may take longer than `connect_timeout`,
+    though not longer than `timeout`.
+    """
+
+    conn_str, _ = get_conn_str_and_kwargs_from_container(db_container)
+
+    result = subprocess.run(
+        [sys.executable, "-c", SLOW_QUERY, conn_str],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+    assert result.stdout.split() == ["7", "stopped"], result.stderr
 
 
 # <ignore>

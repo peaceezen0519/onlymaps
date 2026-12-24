@@ -28,6 +28,7 @@ from onlymaps._params import Json
 from onlymaps._types import DataclassInstance, ModelClass, ModelClassType
 
 CONNECT_TIMEOUT = 2
+QUERY_TIMEOUT = 2
 MIN_POOL_SIZE = 1
 MAX_POOL_SIZE = 3
 POOL_WAIT_TIMEOUT = 1
@@ -327,6 +328,9 @@ def get_conn_str_and_kwargs_from_container(
             driver = Driver.ORACLE_DB
         case SqlServerContainer():
             driver = Driver.SQL_SERVER
+            # NOTE: SQL Server makes queries wait for the locks of other
+            #       transactions, so without a limit some tests never end.
+            kwargs["timeout"] = QUERY_TIMEOUT
         case _:  # pragma: no cover
             raise ValueError(f"Invalid container: `{container}`.")
 
