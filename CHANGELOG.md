@@ -1,6 +1,25 @@
 # Changelog
 All notable changes to this project are documented in this file.
 
+## 0.3.0 [2026-12-24]
+
+These changes are only in this copy of the project, https://github.com/peaceezen0519/onlymaps.
+
+### Changed
+
+- With `mssql`, argument `timeout` is now accepted and limits the time a query may take, while
+  `login_timeout` is rejected in favor of `connect_timeout`.
+- The error for an invalid connection string no longer contains the string, as it may include a password.
+
+### Fixed
+
+- SQL Server queries being cut off after `connect_timeout` seconds.
+- Every query failing on a connection after a single failed commit.
+- `bytes` values that are not valid UTF-8 raising an error when fetched on their own or within a collection.
+- Models with a `default_factory` or with field aliases being rejected.
+- Host names with a hyphen being rejected.
+
+
 ## 0.2.0 [2026-01-11]
 
 ### Added

@@ -19,12 +19,54 @@ objects. More specifically, it provides:
 
 ## How to install 📦
 
-You can install Onlymaps by running `pip install onlymaps`. If your virtual environment is missing any required database driver
+You need Python 3.11 or later. To install the version in this repository, with the fixes listed in its [releases](https://github.com/peaceezen0519/onlymaps/releases), run:
+
+```
+pip install https://github.com/peaceezen0519/onlymaps/releases/download/v0.3.0/onlymaps-0.3.0-py3-none-any.whl
+```
+
+You can install the original version by running `pip install onlymaps`. If your virtual environment is missing any required database driver
 packages, an exception with an appropriate message will be raised when trying to establish a connection for the first time, 
 for example:
 
 ```
 ImportError: Package `psycopg` not found. Please run `pip install onlymaps[psycopg]`.
+```
+
+## Example
+
+This complete program uses SQLite, which comes with Python:
+
+```python
+from pydantic import BaseModel, Field
+
+from onlymaps import connect
+
+
+class User(BaseModel):
+    id: int
+    name: str
+    tags: list[str] = Field(default_factory=list)
+
+
+with connect("sqlite:///example.db") as db:
+    db.exec("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)")
+    with db.transaction():
+        db.exec("DELETE FROM users")
+        db.exec("INSERT INTO users (name) VALUES (?)", "Ada")
+        db.exec("INSERT INTO users (name) VALUES (?)", "Grace")
+
+    print(db.fetch_one(int, "SELECT COUNT(*) FROM users"))
+    for user in db.fetch_many(User, "SELECT id, name FROM users"):
+        print(user)
+```
+
+It prints:
+
+```
+2
+id=1 name='Ada' tags=[]
+id=2 name='Grace' tags=[]
 ```
 
 ## Documentation 📖
@@ -98,6 +140,8 @@ In order to connect to a database you must provide the `connect` function with a
 ```
 {DB_TYPE}://{USERNAME}[:{PASSWORD}]@{HOST}:{PORT}/{DB_NAME}
 ```
+
+The `connect_timeout` argument of `connect` is the number of seconds to wait for the connection. It does not limit how long a query may take. For SQL Server you can set such a limit with the `timeout` argument. The driver applies it to every SQL Server connection of your program.
 
 The `{DB_TYPE}` placeholder can take any of the following values depending on the type of database you are trying to connect to:
 
