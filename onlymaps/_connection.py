@@ -211,18 +211,23 @@ class Connection:
                 if not self.__in_transaction:
                     self.__driver.init_transaction(self.__conn)
                 yield cursor
-                is_query_successful = True
             except:
-                is_query_successful = False
                 if not self.__in_transaction:
                     self.__conn.rollback()  # <await>
                 raise
             finally:
                 cursor.close()  # <replace:await co_exec(cursor.close)>
-                # Commit only if query execution was successful
-                # and not in the middle of a transaction.
-                if is_query_successful and not self.__in_transaction:
+
+            # Commit only if query execution was successful
+            # and not in the middle of a transaction.
+            if not self.__in_transaction:
+                try:
                     self.__conn.commit()  # <await>
+                except:
+                    # NOTE: Otherwise the failed changes stay pending, and
+                    #       every query that follows fails to commit too.
+                    self.__conn.rollback()  # <await>
+                    raise
         finally:
             if acquire_lock:
                 self.__cursor_lock.release()
