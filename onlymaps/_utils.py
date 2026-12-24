@@ -331,9 +331,10 @@ def get_pydbapiv2_conn_factory_and_driver(
             else:
                 module = try_import_module("pymssql")
 
-            if "timeout" in kwargs:
+            # NOTE: `timeout` is the time a query may take, so let the user set it.
+            if "login_timeout" in kwargs:
                 raise ValueError(
-                    "Please use argument `connect_timeout` instead of `timeout`."
+                    "Please use argument `connect_timeout` instead of `login_timeout`."
                 )
 
             kwargs |= {
@@ -341,7 +342,7 @@ def get_pydbapiv2_conn_factory_and_driver(
                 "database": database,
                 "user": user,
                 "password": password,
-                "timeout": connect_timeout,
+                "login_timeout": connect_timeout,
                 "autocommit": False,
             }
 

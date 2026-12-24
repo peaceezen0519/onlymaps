@@ -183,19 +183,19 @@ class TestConnect:  # <replace:class TestAsyncConnect:>
 
 # <ignore>
 @pytest.mark.parametrize("db_container", [Driver.SQL_SERVER], indirect=True)
-def test_connect_on_sql_server_set_timeout_argument(
+def test_connect_on_sql_server_set_login_timeout_argument(
     db_container: DbContainer,
 ) -> None:
     """
     Tests whether a `ValueError` exception is raised when providing
-    the `connect` function with a `timeout` argument while using the
+    the `connect` function with a `login_timeout` argument while using the
     `SQL_Server` driver.
     """
 
     conn_str, _ = get_conn_str_and_kwargs_from_container(db_container)
 
     with pytest.raises(ValueError):
-        with connect(conn_str, timeout=2) as _:
+        with connect(conn_str, login_timeout=2) as _:
             pass
 
 
