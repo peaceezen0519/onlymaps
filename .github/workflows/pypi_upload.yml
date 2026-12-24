@@ -8,6 +8,8 @@ on:
 jobs:
   publish:
 
+    # Only the original project can upload to PyPI
+    if: github.repository == 'manoss96/onlymaps'
     runs-on: ubuntu-latest
 
     steps:

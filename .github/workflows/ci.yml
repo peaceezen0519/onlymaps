@@ -1,17 +1,13 @@
 name: Main CI
 
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-    types: [opened, synchronize, reopened]
+on: [push, pull_request]
 
 jobs:
   test-and-coverage:
 
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
 
@@ -49,6 +45,8 @@ jobs:
           python -m coverage lcov
 
       - name: Python ${{ matrix.python-version }} Coveralls
+        # The coverage page belongs to the original project
+        if: github.repository == 'manoss96/onlymaps'
         uses: coverallsapp/github-action@master
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -59,6 +57,7 @@ jobs:
 
   finish:
 
+    if: github.repository == 'manoss96/onlymaps'
     needs: test-and-coverage
     runs-on: ubuntu-latest
 
