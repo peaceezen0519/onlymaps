@@ -70,6 +70,29 @@ V = TypeVar("V")
 M = TypeVar("M", bound=type[BaseModel])
 
 
+def to_jsonable(obj: Any) -> Any:
+    """
+    Converts an object into plain JSON-compatible values, though leaves any
+    `bytes` in it as they are, since JSON has no way to represent those that
+    are not valid text.
+
+    :param Any obj: The object to be converted.
+    """
+    match obj:
+        case bytes():
+            return obj
+        case BaseModel():
+            return {name: to_jsonable(value) for name, value in obj}
+        case dict():
+            # Have pydantic convert the keys, as these must be strings.
+            keys = to_jsonable_python(dict.fromkeys(obj))
+            return dict(zip(keys, map(to_jsonable, obj.values())))
+        case list() | tuple() | set():
+            return [to_jsonable(value) for value in obj]
+        case _:
+            return to_jsonable_python(obj)
+
+
 def is_same_type(t1: type, t2: type) -> bool:
     """
     Returns whether `t1` and `t2` refer to the same type
@@ -126,7 +149,7 @@ class OnlymapsType(ABC, Generic[T]):
         adapter = TypeAdapter(t)
 
         def inverse_map(obj: Any) -> T:
-            jsonable = to_jsonable_python(obj)
+            jsonable = to_jsonable(obj)
             return adapter.validate_python(jsonable, strict=False)
 
         if t in CLASS_MAP:
