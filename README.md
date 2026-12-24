@@ -141,7 +141,7 @@ In order to connect to a database you must provide the `connect` function with a
 {DB_TYPE}://{USERNAME}[:{PASSWORD}]@{HOST}:{PORT}/{DB_NAME}
 ```
 
-The `connect_timeout` argument of `connect` is the number of seconds to wait for the connection. It does not limit how long a query may take. For SQL Server you can set such a limit with the `timeout` argument.
+The `connect_timeout` argument of `connect` is the number of seconds to wait for the connection. It does not limit how long a query may take. For SQL Server you can set such a limit with the `timeout` argument. The driver applies it to every SQL Server connection of your program.
 
 The `{DB_TYPE}` placeholder can take any of the following values depending on the type of database you are trying to connect to:
 
