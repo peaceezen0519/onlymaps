@@ -75,21 +75,23 @@ def mariadb_container() -> Iterator[MariaDbContainer]:
             "MARIADB_DATABASE": "testdb",
         },
     ) as mariadb:
-        # NOTE: Wait a bit for the container to initialize else
-        #       we get the following error when trying to connect:
-        #
-        #       mariadb.InterfaceError:
-        #           Lost connection to server at 'handshake:
-        #           reading initial communication packet',
-        #           system error: 0
-        sleep(10)
-        mariadb.exec(
+        # NOTE: The server starts twice, and only accepts connections via TCP
+        #       the second time, so keep trying until that works.
+        create_test_table = (
             "mariadb "
+            "--protocol=tcp "
+            "--host=127.0.0.1 "
             f"--user={mariadb.username} "
             f"--password={mariadb.password} "
             f"--database={mariadb.dbname} "
             f"-e '{SQL.CREATE_TEST_TABLE}'"
         )
+        for _ in range(60):
+            exit_code, output = mariadb.exec(create_test_table)
+            if exit_code == 0:
+                break
+            sleep(1)
+        assert exit_code == 0, output
         yield mariadb
 
 
@@ -102,13 +104,23 @@ def sql_server_container() -> Iterator[SqlServerContainer]:
     with SqlServerContainer(
         image="mcr.microsoft.com/mssql/server:2022-CU12-ubuntu-22.04"
     ) as sql_server:
-        sql_server.exec(
-            "/opt/mssql-tools/bin/sqlcmd "
-            f"-U {sql_server.username} "
-            f"-P '{sql_server.password}' "
-            f"-d {sql_server.dbname} "
-            f"-Q '{SQL.CREATE_TEST_TABLE}'"
-        )
+        # NOTE: Don't use `tempdb`, which is the default. Shortly after a
+        #       rollback, SQL Server sometimes lets other connections read
+        #       uncommitted rows there, so tests on transactions would fail
+        #       now and then.
+        sql_server.dbname = "testdb"
+        for database, query in (
+            ("master", f"CREATE DATABASE {sql_server.dbname}"),
+            (sql_server.dbname, SQL.CREATE_TEST_TABLE),
+        ):
+            exit_code, output = sql_server.exec(
+                "/opt/mssql-tools/bin/sqlcmd -b "
+                f"-U {sql_server.username} "
+                f"-P '{sql_server.password}' "
+                f"-d {database} "
+                f"-Q '{query}'"
+            )
+            assert exit_code == 0, output
         yield sql_server
 
 
